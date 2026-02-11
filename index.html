@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <title>News Dashboard</title>
+    <style>
+      body {
+        font-family: "Segoe UI", Tahoma, sans-serif;
+        background-color: #f0f2f5;
+        padding: 40px;
+        color: #333;
+      }
+      .container {
+        max-width: 700px;
+        margin: 0 auto;
+        background: white;
+        padding: 30px;
+        border-radius: 12px;
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+      }
+
+      h1 {
+        margin-top: 0;
+        color: #1c1e21;
+        border-bottom: 2px solid #f0f2f5;
+        padding-bottom: 15px;
+      }
+
+      .status-bar {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 20px;
+        padding: 10px;
+        border-radius: 8px;
+        background: #f8f9fa;
+        font-size: 0.9em;
+      }
+      #ws-status {
+        font-weight: bold;
+      }
+      #server-health {
+        color: #666;
+      }
+
+      #news-box {
+        height: 400px;
+        overflow-y: auto;
+        border: 1px solid #e1e8ed;
+        border-radius: 8px;
+        padding: 15px;
+        background: #ffffff;
+        display: flex;
+        flex-direction: column-reverse;
+      }
+      .news-item {
+        background: #e7f3ff;
+        margin-bottom: 10px;
+        padding: 12px;
+        border-radius: 8px;
+        border-left: 4px solid #1877f2;
+        animation: fadeIn 0.3s ease;
+      }
+      .news-time {
+        font-size: 0.8em;
+        color: #65676b;
+        margin-bottom: 5px;
+        display: block;
+      }
+
+      @keyframes fadeIn {
+        from {
+          opacity: 0;
+          transform: translateY(-10px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1>Лента новостей (Live)</h1>
+
+      <div class="status-bar">
+        <div id="ws-status">Сокет: Подключение...</div>
+        <div id="server-health">Сервер: Проверка...</div>
+      </div>
+
+      <div id="news-box"></div>
+    </div>
+
+    <script>
+      const newsBox = document.getElementById("news-box");
+      const wsStatus = document.getElementById("ws-status");
+      const serverHealth = document.getElementById("server-health");
+
+      // --- 1. РАБОТА С WEB-SOCKET ---
+      const socket = new WebSocket("ws://localhost:8080/ws");
+
+      socket.onopen = () => {
+        wsStatus.innerText = "Сокет: Онлайн";
+        wsStatus.style.color = "#28a745";
+      };
+
+      socket.onmessage = (event) => {
+        const data = JSON.parse(event.data);
+        const item = document.createElement("div");
+        item.className = "news-item";
+        item.innerHTML = `<span class="news-time">${new Date().toLocaleTimeString()}</span> ${data.news}`;
+        newsBox.appendChild(item);
+      };
+
+      socket.onclose = () => {
+        wsStatus.innerText = "Сокет: Отключен";
+        wsStatus.style.color = "#dc3545";
+      };
+
+      // --- 2. ПЕРИОДИЧЕСКАЯ ПРОВЕРКА (PING) ---
+      async function checkServerStatus() {
+        try {
+          const response = await fetch("http://localhost:8080/ping");
+          const data = await response.json();
+
+          if (data.status === "ok") {
+            serverHealth.innerText = `Сервер: Доступен (Клиентов: ${data.clients_connected})`;
+          }
+        } catch (error) {
+          serverHealth.innerText = "Сервер: Не отвечает";
+          serverHealth.style.color = "#dc3545";
+        }
+      }
+
+      // Запускаем проверку каждые 5 секунд
+      setInterval(checkServerStatus, 5000);
+      checkServerStatus();
+    </script>
+  </body>
+</html>
